@@ -31,8 +31,11 @@
   .item .top{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
   .tag{font-size:11px;padding:3px 8px;border-radius:8px;color:#fff}
   .tag.lost{background:var(--lost)}.tag.found{background:var(--found)}.tag.ok{background:#9ca3af}.tag.old{background:#f59e0b}.tag.market{background:#8b5cf6}
+  .tag.cond{background:#f3e8ff;color:#7e22ce;border:1px solid #e9d5ff}
   .cat{font-size:11px;padding:3px 8px;border-radius:8px;background:#eef2ff;color:#4338ca}
   .price{color:var(--lost);font-weight:700;font-size:14px;margin-left:auto}
+  .item.market{border:1px solid #ede9fe}
+  .item.market .price{font-size:18px}
   .item h3{margin:2px 0 6px;font-size:16px;line-height:1.4;word-break:break-word}
   .item .desc{margin:0 0 8px;font-size:13px;color:#4b5563;line-height:1.6;white-space:pre-wrap;word-break:break-word}
   .item img{width:100%;max-height:160px;object-fit:cover;border-radius:10px;margin:4px 0 10px;display:block;background:#f3f4f6}
@@ -199,29 +202,40 @@
         </div>
       </div>
       <div class="field">
-        <label>物品名称 *</label>
+        <label id="titleLabel">物品名称 *</label>
         <input name="title" maxlength="60" placeholder="如：白色 AirPods 耳机">
       </div>
       <div class="row">
         <div class="field">
-          <label>分类</label>
+          <label id="categoryLabel">分类</label>
           <select name="category" id="catSel"></select>
         </div>
         <div class="field">
-          <label>地点</label>
+          <label id="placeLabel">地点</label>
           <input name="place" maxlength="60" placeholder="如：图书馆 3 楼">
         </div>
       </div>
-      <div class="field" id="priceField">
+      <div class="field hide" id="priceField">
         <label>价格（元）</label>
         <input name="price" type="number" min="0" step="0.01" placeholder="如：35">
       </div>
+      <div class="field hide" id="conditionField">
+        <label>成色</label>
+        <select name="condition">
+          <option value="">请选择成色（可选）</option>
+          <option value="全新">全新</option>
+          <option value="九成新">九成新</option>
+          <option value="八成新">八成新</option>
+          <option value="七成新">七成新</option>
+          <option value="六成新及以下">六成新及以下</option>
+        </select>
+      </div>
       <div class="field">
-        <label>日期</label>
+        <label id="dateLabel">日期</label>
         <input name="time" type="date">
       </div>
       <div class="field">
-        <label>详细描述</label>
+        <label id="descLabel">详细描述</label>
         <textarea name="desc" maxlength="1000" placeholder="颜色、牌子、有什么特征…"></textarea>
       </div>
       <div id="claimFields" class="hide">
@@ -235,7 +249,7 @@
         </div>
       </div>
       <div class="field">
-        <label>联系方式（验证通过后才会显示）</label>
+        <label id="contactLabel">联系方式（验证通过后才会显示）</label>
         <input name="contact" maxlength="80" placeholder="微信 / 手机号 / QQ">
       </div>
       <div class="field">
@@ -307,9 +321,10 @@ document.addEventListener('gesturechange', function (e) { e.preventDefault(); },
 document.addEventListener('gestureend', function (e) { e.preventDefault(); }, { passive: false });
 
 const CATEGORIES = ['证件卡类','电子产品','钥匙','书包钱包','衣物鞋帽','书籍资料','雨伞','水杯','眼镜','服装鞋包','数码配件','生活用品','其他'];
+const MARKET_CATEGORIES = ['电子产品','教材书籍','生活用品','服饰鞋包','运动器材','其他'];
 const OLD_DAYS = 30;
 
-const RULES = [
+const LOST_RULES = [
   { cat:'电子产品', words:['手机','耳机','airpods','蓝牙','充电宝','充电器','电脑','笔记本','平板','ipad','u盘','数据线','鼠标','键盘','相机','手表','手环'] },
   { cat:'证件卡类', words:['身份证','学生证','校园卡','一卡通','银行卡','护照','驾驶证','驾照','饭卡','卡片','证件'] },
   { cat:'钥匙',     words:['钥匙','门禁','钥匙扣'] },
@@ -319,6 +334,14 @@ const RULES = [
   { cat:'雨伞',     words:['伞','雨伞','遮阳伞'] },
   { cat:'水杯',     words:['水杯','杯子','保温杯','水瓶','水壶'] },
   { cat:'眼镜',     words:['眼镜','墨镜','隐形眼镜','镜框'] }
+];
+
+const MARKET_RULES = [
+  { cat:'电子产品', words:['手机','耳机','airpods','蓝牙','充电宝','充电器','电脑','笔记本','平板','ipad','u盘','数据线','鼠标','键盘','相机','手表','手环','显示器','音箱'] },
+  { cat:'服饰鞋包', words:['衣服','外套','卫衣','毛衣','帽子','围巾','鞋子','球鞋','运动鞋','袜子','书包','背包','手提袋','袋子','行李箱','钱包','卡包'] },
+  { cat:'教材书籍', words:['书','课本','教材','笔记','资料','试卷','真题','四六级','考研'] },
+  { cat:'运动器材', words:['篮球','足球','排球','羽毛球','球拍','网球','乒乓球','瑜伽','哑铃','健身','自行车','单车','滑板','轮滑','头盔'] },
+  { cat:'生活用品', words:['水杯','杯子','保温杯','水瓶','水壶','雨伞','伞','台灯','风扇','收纳','衣架','镜子','插排','吹风机'] }
 ];
 
 let currentUser = null;
@@ -390,8 +413,9 @@ function toast(msg) {
   t._tm = setTimeout(() => t.classList.remove('show'), 2600);
 }
 function guessCategory(text) {
+  const rules = currentModule === 'market' ? MARKET_RULES : LOST_RULES;
   const t = (text || '').toLowerCase();
-  for (const r of RULES) if (r.words.some((w) => t.includes(w))) return r.cat;
+  for (const r of rules) if (r.words.some((w) => t.includes(w))) return r.cat;
   return '';
 }
 function uid() {
@@ -467,21 +491,47 @@ function enterApp(user) {
   showHome();
 }
 
+function categoriesForModule() {
+  return currentModule === 'market' ? MARKET_CATEGORIES : CATEGORIES;
+}
+function renderTypeChips() {
+  const market = currentModule === 'market';
+  const defs = market
+    ? [{ v: '', label: '全部' }, { v: 'open', label: '在售' }, { v: 'done', label: '已售出' }]
+    : [{ v: '', label: '全部' }, { v: 'lost', label: '我丢了' }, { v: 'found', label: '我捡到' }];
+  const html = defs.map((d) =>
+    '<button class="chip' + (typeFilter === d.v && !onlyMine ? ' on' : '') + '" data-type="' + d.v + '">' + d.label + '</button>'
+  ).join('') + '<button class="chip' + (onlyMine ? ' on' : '') + '" id="mineBtn">我的发布</button>';
+  $('#typeChips').innerHTML = html;
+}
 function resetFilters() {
   typeFilter = ''; catFilter = ''; onlyMine = false;
   qEl.value = '';
   hintEl.textContent = '';
-  [...$('#typeChips').children].forEach((x, i) => x.classList.toggle('on', i === 0));
+  renderTypeChips();
   renderCats();
 }
 function enterModule(mod) {
   currentModule = mod === 'market' ? 'market' : 'lost';
   $('#homeView').classList.add('hide');
   $('#appView').classList.remove('hide');
-  $('#moduleTitle').textContent = currentModule === 'market' ? '🛒 校园闲置' : '🎒 失物招领';
-  $('#typeWrap').classList.toggle('hide', currentModule === 'market');
-  $('#priceField').classList.toggle('hide', currentModule !== 'market');
-  $('#toggleForm').textContent = currentModule === 'market' ? '＋ 发布闲置' : '＋ 发布信息';
+  const market = currentModule === 'market';
+  $('#moduleTitle').textContent = market ? '🛒 校园闲置' : '🎒 失物招领';
+  qEl.placeholder = market ? '搜商品：耳机 / 教材 / 自行车' : '搜关键词：耳机 / 图书馆 / 校园卡';
+  $('#typeWrap').classList.toggle('hide', market);
+  $('#priceField').classList.toggle('hide', !market);
+  $('#conditionField').classList.toggle('hide', !market);
+  $('#toggleForm').textContent = market ? '＋ 发布闲置' : '＋ 发布信息';
+  $('#titleLabel').textContent = market ? '商品名称 *' : '物品名称 *';
+  $('#categoryLabel').textContent = market ? '商品分类' : '分类';
+  $('#placeLabel').textContent = market ? '交易地点' : '地点';
+  $('#dateLabel').textContent = market ? '发布日期' : '日期';
+  $('#descLabel').textContent = market ? '商品描述' : '详细描述';
+  $('#contactLabel').textContent = market ? '联系方式（点「联系卖家」后显示）' : '联系方式（验证通过后才会显示）';
+  form.querySelector('[name=title]').placeholder = market ? '如：九成新机械键盘' : '如：白色 AirPods 耳机';
+  form.querySelector('[name=place]').placeholder = market ? '如：图书馆门口 / 宿舍楼下' : '如：图书馆 3 楼';
+  form.querySelector('[name=desc]').placeholder = market ? '新旧程度、使用情况、交易方式…' : '颜色、牌子、有什么特征…';
+  if (currentUser) $('#nickName').textContent = currentUser.nickname || currentUser.account;
   resetFilters();
   resetForm();
   load();
@@ -628,7 +678,7 @@ $('#fgOk').addEventListener('click', async () => {
 });
 
 function renderCats() {
-  const all = ['全部分类', ...CATEGORIES];
+  const all = ['全部分类', ...categoriesForModule()];
   $('#catChips').innerHTML = all.map((c) => {
     const val = c === '全部分类' ? '' : c;
     return '<button class="chip sm ' + (catFilter === val ? 'on' : '') + '" data-cat="' + esc(val) + '">' + esc(c) + '</button>';
@@ -637,10 +687,13 @@ function renderCats() {
 
 function matchItem(it, tokens, guess) {
   if (onlyMine && !it.isMine) return false;
-  if (typeFilter && it.type !== typeFilter) return false;
+  if (currentModule === 'market') {
+    if (typeFilter === 'open' && it.status !== 'open') return false;
+    if (typeFilter === 'done' && it.status !== 'done') return false;
+  } else if (typeFilter && it.type !== typeFilter) return false;
   if (catFilter && it.category !== catFilter) return false;
   if (!tokens.length) return true;
-  const hay = [it.title, it.desc, it.place, it.category].join(' ').toLowerCase();
+  const hay = [it.title, it.desc, it.place, it.category, it.condition, it.price].join(' ').toLowerCase();
   if (tokens.every((t) => hay.includes(t))) return true;
   return !!(guess && it.category === guess);
 }
@@ -648,29 +701,31 @@ function matchItem(it, tokens, guess) {
 function cardHtml(it) {
   const mine = it.isMine;
   const done = it.status === 'done';
-  const isMarket = it.module === 'market';
+  const market = it.module === 'market';
   const old = !done && (Date.now() - it.createdAt) > OLD_DAYS * 86400000;
-  const tag = isMarket
-    ? '<span class="tag market">二手</span>'
+  const tag = market
+    ? '<span class="tag market">闲置</span>'
     : (it.type === 'found' ? '<span class="tag found">拾获</span>' : '<span class="tag lost">丢失</span>');
-  const price = isMarket && it.price ? '<span class="price">¥' + esc(it.price) + '</span>' : '';
+  const price = market && it.price ? '<span class="price">¥' + esc(it.price) + '</span>' : '';
+  const cond = market && it.condition ? '<span class="tag cond">' + esc(it.condition) + '</span>' : '';
 
   let btns = '';
   if (mine) {
     btns = '<button data-act="' + (done ? 'open' : 'done') + '" data-id="' + it.id + '">'
-             + (done ? '重新上架' : (isMarket ? '✓ 已售出' : '✓ 已处理完')) + '</button>'
+             + (done ? '重新上架' : (market ? '✓ 已售出' : '✓ 已处理完')) + '</button>'
          + '<button data-act="edit" data-id="' + it.id + '">编辑</button>'
          + '<button class="danger" data-act="del" data-id="' + it.id + '">删除</button>';
   } else {
     btns = '<button class="main" data-act="claim" data-id="' + it.id + '">'
-             + (isMarket ? '联系 TA' : (it.needsAnswer ? '我要认领' : '看联系方式')) + '</button>'
+             + (market ? '联系卖家' : (it.needsAnswer ? '我要认领' : '看联系方式')) + '</button>'
          + '<button class="tiny" data-act="report" data-id="' + it.id + '">举报</button>';
   }
   if (adminAuth) btns += '<button class="danger" data-act="adm_del" data-id="' + it.id + '">管理员删除</button>';
 
-  return '<article class="card item ' + (done ? 'done' : '') + (old ? ' old' : '') + '" data-id="' + esc(it.id) + '">'
+  return '<article class="card item ' + (market ? 'market ' : '') + (done ? 'done' : '') + (old ? ' old' : '') + '" data-id="' + esc(it.id) + '">'
     + '<div class="top">' + tag + '<span class="cat">' + esc(it.category) + '</span>'
-    + (done ? '<span class="tag ok">' + (isMarket ? '已售出' : '已完成') + '</span>' : '')
+    + cond
+    + (done ? '<span class="tag ok">' + (market ? '已售出' : '已完成') + '</span>' : '')
     + (old ? '<span class="tag old">超过 ' + OLD_DAYS + ' 天</span>' : '')
     + price
     + '</div><h3>' + hl(it.title) + '</h3>'
@@ -679,7 +734,8 @@ function cardHtml(it) {
     + '<div class="meta"><span class="owner">👤 ' + esc(it.ownerName || '同学') + '</span>'
     + (it.place ? '<span>📍 ' + hl(it.place) + '</span>' : '')
     + (it.time ? '<span>🗓 ' + esc(it.time) + '</span>' : '')
-    + '<span>🔒 联系方式需验证</span></div>'
+    + (market ? '<span>💬 点「联系卖家」查看联系方式</span>' : '<span>🔒 联系方式需验证</span>')
+    + '</div>'
     + '<div class="acts"><span class="time">' + timeAgo(it.createdAt) + '</span>' + btns + '</div></article>';
 }
 
@@ -713,7 +769,7 @@ function applyFilter() {
       emptyEl.className = 'empty';
       emptyEl.textContent = items.length
         ? '没有匹配的信息，换个关键词试试 🙈'
-        : (currentModule === 'market' ? '还没有人发布闲置，点上面「发布闲置」发第一条吧 👆' : '还没有人发布，点上面「发布信息」发第一条吧 👆');
+        : (currentModule === 'market' ? '还没有人发布闲置，点上面「发布闲置」发第一条吧 🛒' : '还没有人发布，点上面「发布信息」发第一条吧 👆');
       listEl.appendChild(emptyEl);
     }
     emptyEl.style.display = '';
@@ -721,24 +777,40 @@ function applyFilter() {
     emptyEl.style.display = 'none';
   }
 
-  $('#stat').textContent = '在售 ' + items.filter((x) => x.status === 'open').length + ' 条';
+  $('#stat').textContent = currentModule === 'market'
+    ? '在售 ' + items.filter((x) => x.status === 'open').length + ' 件'
+    : '共 ' + items.length + ' 条信息';
+  const unit = currentModule === 'market' ? ' 件' : ' 条';
   $('#count').textContent = onlyMine
-    ? '我的发布 ' + visible + ' 条'
-    : (tokens.length ? '找到 ' + visible + ' 条' : '共 ' + visible + ' 条信息');
+    ? '我的发布 ' + visible + unit
+    : (tokens.length ? '找到 ' + visible + unit : (currentModule === 'market' ? '共 ' + visible + ' 件闲置' : '共 ' + visible + ' 条信息'));
 }
 
 async function load() {
   if (!currentUser) return;
   try {
     const data = await api('/api/items?module=' + currentModule);
-    items = (data || []).map((r) => ({
-      id: r.id, ownerName: r.ownerName || '', title: r.title, type: r.type,
-      category: r.category || '其他', place: r.place || '', time: r.time || '',
-      desc: r.desc || '', image: r.image || '', claimQuestion: r.claimQuestion || '',
-      needsAnswer: !!r.needsAnswer, isMine: !!r.isMine, reports: r.reports || 0,
-      status: r.status, createdAt: r.createdAt || 0,
-      module: r.module || 'lost', price: r.price || ''
-    }));
+    items = (data || []).map((r) => {
+      const module = r.module || currentModule;
+      const rawDesc = r.desc || '';
+      let desc = rawDesc;
+      let condition = r.condition || '';
+      if (module === 'market') {
+        const m = rawDesc.match(/^【成色】([^\n]*)\n?/);
+        if (m) {
+          if (!condition) condition = m[1];
+          desc = rawDesc.replace(/^【成色】[^\n]*\n?/, '');
+        }
+      }
+      return {
+        id: r.id, ownerName: r.ownerName || '', title: r.title, type: r.type,
+        category: r.category || '其他', place: r.place || '', time: r.time || '',
+        desc, condition, image: r.image || '', claimQuestion: r.claimQuestion || '',
+        needsAnswer: !!r.needsAnswer, isMine: !!r.isMine, reports: r.reports || 0,
+        status: r.status, createdAt: r.createdAt || 0, module,
+        price: r.price || '', contact: r.contact || ''
+      };
+    });
     render();
   } catch (e) {
     listEl.innerHTML = '<div class="empty">加载失败：' + esc(e.message) + '</div>';
@@ -750,15 +822,16 @@ qEl.addEventListener('input', render);
 $('#typeChips').addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-type]');
   if (btn) {
-    typeFilter = btn.dataset.type; onlyMine = false;
-    $('#mineBtn').classList.remove('on');
-    [...$('#typeChips').children].forEach((x) => x.classList.toggle('on', x === btn));
-    applyFilter(); return;
+    typeFilter = btn.dataset.type;
+    onlyMine = false;
+    renderTypeChips();
+    applyFilter();
+    return;
   }
   if (e.target.id === 'mineBtn') {
-    onlyMine = !onlyMine; typeFilter = '';
-    $('#mineBtn').classList.toggle('on', onlyMine);
-    [...$('#typeChips').children].forEach((x) => { if (x.dataset.type !== undefined) x.classList.toggle('on', false); });
+    onlyMine = !onlyMine;
+    typeFilter = '';
+    renderTypeChips();
     applyFilter();
   }
 });
@@ -771,14 +844,27 @@ $('#catChips').addEventListener('click', (e) => {
   applyFilter();
 });
 
-$('#catSel').innerHTML = CATEGORIES.map((c) => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
+function renderCategorySelect(selected) {
+  const list = categoriesForModule();
+  const current = selected !== undefined ? selected : ($('#catSel').value || '');
+  let html = list.map((c) => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
+  if (current && !list.includes(current)) {
+    html += '<option value="' + esc(current) + '">' + esc(current) + '</option>';
+  }
+  $('#catSel').innerHTML = html;
+  if (current) $('#catSel').value = current;
+}
 
 function resetForm() {
   form.reset();
   form.classList.add('hide');
   $('#claimFields').classList.add('hide');
+  $('#conditionField').classList.toggle('hide', currentModule !== 'market');
   pickType = 'lost'; editingId = null;
   [...$('#typePick').children].forEach((x, i) => x.classList.toggle('on', i === 0));
+  const condSel = form.querySelector('[name=condition]');
+  if (condSel) condSel.value = '';
+  renderCategorySelect('');
   form.querySelector('button[type=submit]').textContent = currentModule === 'market' ? '发布闲置' : '发布';
 }
 $('#toggleForm').addEventListener('click', () => {
@@ -803,19 +889,22 @@ function openEdit(id) {
   const it = items.find((x) => x.id === id);
   if (!it) return;
   editingId = id;
-  const isMarket = it.module === 'market';
-  $('#typeWrap').classList.toggle('hide', isMarket);
-  $('#priceField').classList.toggle('hide', !isMarket);
+  const market = it.module === 'market';
+  $('#typeWrap').classList.toggle('hide', market);
+  $('#priceField').classList.toggle('hide', !market);
+  $('#conditionField').classList.toggle('hide', !market);
   form.classList.remove('hide');
   form.querySelector('[name=title]').value = it.title;
-  form.querySelector('[name=category]').value = it.category;
+  renderCategorySelect(it.category);
   form.querySelector('[name=place]').value = it.place;
   form.querySelector('[name=time]').value = it.time;
   form.querySelector('[name=desc]').value = it.desc;
   form.querySelector('[name=contact]').value = it.contact || '';
   form.querySelector('[name=price]').value = it.price || '';
+  const condSel = form.querySelector('[name=condition]');
+  if (condSel) condSel.value = it.condition || '';
   form.querySelector('[name=image]').value = '';
-  pickType = it.type;
+  pickType = market ? 'lost' : it.type;
   [...$('#typePick').children].forEach((x) => x.classList.toggle('on', x.dataset.t === it.type));
   $('#claimFields').classList.add('hide');
   form.querySelector('button[type=submit]').textContent = '保存修改';
@@ -838,6 +927,13 @@ form.addEventListener('submit', async (e) => {
     const price = currentModule === 'market' ? form.querySelector('[name=price]').value.trim() : '';
     if (currentModule === 'market' && !price) throw new Error('请填写价格');
 
+    let description = form.querySelector('[name=desc]').value.trim();
+    if (currentModule === 'market') {
+      description = description.replace(/^【成色】[^\n]*\n?/, '');
+      const condition = form.querySelector('[name=condition]').value;
+      if (condition) description = '【成色】' + condition + (description ? '\n' + description : '');
+    }
+
     const old = isEditing ? items.find((x) => x.id === editingId) : null;
     let imageUrl = old ? old.image : '';
     let imageKey = '';
@@ -856,7 +952,7 @@ form.addEventListener('submit', async (e) => {
       category: form.querySelector('[name=category]').value,
       place: form.querySelector('[name=place]').value.trim(),
       happenedOn: form.querySelector('[name=time]').value,
-      description: form.querySelector('[name=desc]').value.trim(),
+      description,
       contact, imageUrl, imageKey, price,
       claimQuestion: (currentModule === 'lost' && pickType === 'found') ? form.querySelector('[name=q]').value.trim() : '',
       claimAnswer: (currentModule === 'lost' && pickType === 'found') ? form.querySelector('[name=a]').value.trim() : ''
@@ -938,17 +1034,18 @@ function openClaim(id) {
   if (it.isMine) return toast('这是你自己发的');
   curClaimId = id;
   modalMode = 'claim';
-  const isMarket = it.module === 'market';
-  $('#mTitle').textContent = isMarket ? '联系卖家' : (it.type === 'found' ? '认领这件物品' : '联系发布者');
+  const market = it.module === 'market';
+  $('#mTitle').textContent = market ? '联系卖家' : (it.type === 'found' ? '认领这件物品' : '联系发布者');
   $('#mSub').textContent = it.needsAnswer
     ? '请回答发布者设的问题：\n' + it.claimQuestion
-    : (isMarket ? '确认后显示卖家联系方式' : '提示：先确认好物品特征，避免误认。');
+    : (market ? '点下面的按钮，查看卖家联系方式' : '提示：先确认好物品特征，避免误认。');
   const ans = $('#mAnswer');
   ans.value = ''; ans.type = 'text'; ans.placeholder = '请输入答案';
   ans.classList.toggle('hide', !it.needsAnswer);
   $('#mAnswer2').classList.add('hide'); $('#mAnswer2').value = '';
   $('#mContact').innerHTML = '';
-  $('#mOk').classList.remove('hide'); $('#mOk').textContent = '确认';
+  $('#mOk').classList.remove('hide');
+  $('#mOk').textContent = market ? '查看联系方式' : '确认';
   $('#modal').classList.remove('hide');
   if (it.needsAnswer) setTimeout(() => ans.focus(), 100);
 }
@@ -1072,6 +1169,8 @@ if (adminAuth) {
   $('#adminBtn').textContent = '管理员模式（点此退出）';
   $('#reportsBtn').classList.remove('hide');
 }
+renderCategorySelect('');
+renderTypeChips();
 renderCats();
 </script>
 </body>
