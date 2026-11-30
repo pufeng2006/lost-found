@@ -167,6 +167,9 @@
         <button type="submit" class="primary" style="margin:6px 0 0">注册并登录</button>
         <p class="auth-tip">账号唯一，注册后别人不能再用；昵称随机生成。</p>
       </form>
+      <p class="auth-tip" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+        <button type="button" class="linkbtn" id="authAdminBtn">管理员入口</button>
+      </p>
     </div>
   </div>
 </div>
@@ -214,7 +217,10 @@
     </div>
     <div class="userbar">
       <span>👋 <b id="nickName">同学</b></span>
-      <button id="logoutBtn" type="button">退出登录</button>
+      <span style="display:flex;gap:6px">
+        <button id="adminBtn" type="button">管理</button>
+        <button id="logoutBtn" type="button">退出登录</button>
+      </span>
     </div>
     <div class="searchbox">
       <input id="q" type="text" placeholder="搜关键词：耳机 / 图书馆 / 校园卡" autocomplete="off">
@@ -301,7 +307,6 @@
     <div id="list"></div>
     <p class="tip" id="count"></p>
     <p class="tip">
-      <button id="adminBtn" type="button">管理入口</button>
       <button id="reportsBtn" type="button" class="hide">举报记录</button>
     </p>
   </div>
@@ -599,7 +604,8 @@ function clearAdmin() {
   adminAuth = null;
   try { sessionStorage.removeItem('admin_auth'); } catch (e) {}
   document.body.classList.remove('admin-on');
-  if ($('#adminBtn')) $('#adminBtn').textContent = '管理入口';
+  if ($('#adminBtn')) $('#adminBtn').textContent = '管理';
+  if ($('#authAdminBtn')) $('#authAdminBtn').textContent = '管理员入口';
   if ($('#reportsBtn')) $('#reportsBtn').classList.add('hide');
   if (!$('#appView').classList.contains('hide')) applyFilter();
 }
@@ -1309,6 +1315,7 @@ function openAdmin() {
   setTimeout(() => a1.focus(), 100);
 }
 $('#adminBtn').addEventListener('click', openAdmin);
+$('#authAdminBtn').addEventListener('click', openAdmin);
 $('#mCancel').addEventListener('click', () => $('#modal').classList.add('hide'));
 $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') $('#modal').classList.add('hide'); });
 
@@ -1325,7 +1332,8 @@ $('#mOk').addEventListener('click', async () => {
       adminAuth = { account, password };
       sessionStorage.setItem('admin_auth', JSON.stringify(adminAuth));
       document.body.classList.add('admin-on');
-      $('#adminBtn').textContent = '管理员模式（点此退出）';
+      if ($('#adminBtn')) $('#adminBtn').textContent = '退出管理';
+      if ($('#authAdminBtn')) $('#authAdminBtn').textContent = '退出管理模式';
       $('#reportsBtn').classList.remove('hide');
       $('#modal').classList.add('hide');
       toast('已进入管理模式');
@@ -1466,7 +1474,8 @@ $('#subMatches').addEventListener('click', (e) => {
 
 if (adminAuth) {
   document.body.classList.add('admin-on');
-  $('#adminBtn').textContent = '管理员模式（点此退出）';
+  if ($('#adminBtn')) $('#adminBtn').textContent = '退出管理';
+  if ($('#authAdminBtn')) $('#authAdminBtn').textContent = '退出管理模式';
   $('#reportsBtn').classList.remove('hide');
 }
 renderCategorySelect('');
