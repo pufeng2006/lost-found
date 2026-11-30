@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>校园服务</title>
+<title>川电机校园服务</title>
 <style>
   :root{--bg:#f5f7fa;--card:#fff;--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--brand:#2563eb;--lost:#ef4444;--found:#10b981}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -158,8 +158,8 @@
 <div id="authView">
   <div class="auth-wrap">
     <div class="auth-card">
-      <h1>🎒 校园服务</h1>
-      <p class="auth-sub">登录后即可使用</p>
+      <h1>🎒 川电机</h1>
+      <p class="auth-sub">校园失物招领 · 闲置交易</p>
       <div class="tabs">
         <button class="tab on" data-tab="login" type="button">登录</button>
         <button class="tab" data-tab="reg" type="button">注册</button>
@@ -192,8 +192,8 @@
 
 <div id="homeView" class="hide">
   <div class="home-wrap">
-    <h1 class="home-title">校园服务</h1>
-    <p class="home-sub">你想做什么？</p>
+    <h1 class="home-title">川电机校园服务</h1>
+    <p class="home-sub">失物招领 · 校园闲置</p>
     <div class="home-stats" id="homeStats">统计加载中…</div>
 
     <button class="home-btn" data-go="lost" type="button">
@@ -430,6 +430,7 @@ const API_BASE = '';
 let loadingCount = 0;
 let announcementData = { external: '', internal: '' };
 let userSearchTimer = null;
+let autoRefreshBusy = false;
 
 document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturechange', function (e) { e.preventDefault(); }, { passive: false });
@@ -1020,39 +1021,120 @@ function applyFilter() {
     : (tokens.length ? '找到 ' + visible + unit : (currentModule === 'market' ? '共 ' + visible + ' 件闲置' : '共 ' + visible + ' 条信息'));
 }
 
+function mapApiItem(r, mod) {
+  const module = r.module || mod || currentModule;
+  const rawDesc = r.desc || '';
+  let desc = rawDesc;
+  let condition = r.condition || '';
+  if (module === 'market') {
+    const m = rawDesc.match(/^【成色】([^\n]*)\n?/);
+    if (m) {
+      if (!condition) condition = m[1];
+      desc = rawDesc.replace(/^【成色】[^\n]*\n?/, '');
+    }
+  }
+  return {
+    id: r.id,
+    ownerName: r.ownerName || '',
+    ownerId: r.ownerId || r.owner_id || '',
+    title: r.title,
+    type: r.type,
+    category: r.category || '其他',
+    place: r.place || '',
+    time: r.time || '',
+    desc,
+    condition,
+    image: r.image || '',
+    claimQuestion: r.claimQuestion || '',
+    needsAnswer: !!r.needsAnswer,
+    isMine: !!r.isMine,
+    reports: r.reports || 0,
+    status: r.status,
+    createdAt: r.createdAt || 0,
+    module,
+    price: r.price || '',
+    contact: r.contact || ''
+  };
+}
+
 async function load() {
   if (!currentUser) return;
   $('#stat').textContent = '加载中…';
   listEl.innerHTML = skeletonHtml(3);
   try {
     const data = await api('/api/items?module=' + currentModule);
-    items = (data || []).map((r) => {
-      const module = r.module || currentModule;
-      const rawDesc = r.desc || '';
-      let desc = rawDesc;
-      let condition = r.condition || '';
-      if (module === 'market') {
-        const m = rawDesc.match(/^【成色】([^\n]*)\n?/);
-        if (m) {
-          if (!condition) condition = m[1];
-          desc = rawDesc.replace(/^【成色】[^\n]*\n?/, '');
-        }
-      }
-      return {
-        id: r.id, ownerName: r.ownerName || '', ownerId: r.ownerId || r.owner_id || '',
-        title: r.title, type: r.type, category: r.category || '其他',
-        place: r.place || '', time: r.time || '', desc, condition, image: r.image || '',
-        claimQuestion: r.claimQuestion || '', needsAnswer: !!r.needsAnswer,
-        isMine: !!r.isMine, reports: r.reports || 0, status: r.status,
-        createdAt: r.createdAt || 0, module, price: r.price || '', contact: r.contact || ''
-      };
-    });
+    items = (data || []).map((r) => mapApiItem(r, currentModule));
     render();
   } catch (e) {
     $('#stat').textContent = '加载失败';
     showLoadError(listEl, load);
   }
 }
+
+async function autoRefreshItems() {
+  if (autoRefreshBusy) return;
+  if (!currentUser) return;
+  if ($('#appView').classList.contains('hide')) return;
+  if (document.visibilityState !== 'visible') return;
+  if (!$('#list') || $('#list').querySelector('.skeleton-card')) return;
+
+  const mod = currentModule;
+  const token = localStorage.getItem('lf_token');
+  autoRefreshBusy = true;
+  try {
+    const res = await fetch('/api/items?module=' + encodeURIComponent(mod), {
+      headers: token ? { Authorization: 'Bearer ' + token } : {},
+      cache: 'no-store'
+    });
+    if (!res.ok) return;
+
+    const data = await res.json().catch(() => null);
+    if (!Array.isArray(data)) return;
+    if (mod !== currentModule) return;
+
+    const fresh = data.map((r) => mapApiItem(r, mod));
+    const oldIds = new Set(items.map((x) => x.id));
+    const newOnes = fresh.filter((x) => !oldIds.has(x.id));
+    const removed = items.some((x) => !fresh.find((y) => y.id === x.id));
+    const changed = fresh.some((x) => {
+      const old = items.find((y) => y.id === x.id);
+      return old && (
+        old.title !== x.title ||
+        old.status !== x.status ||
+        old.price !== x.price ||
+        old.desc !== x.desc ||
+        old.image !== x.image
+      );
+    });
+
+    if (!newOnes.length && !removed && !changed) return;
+
+    const hadNoItems = items.length === 0;
+    items = fresh;
+
+    if (hadNoItems || $('#list').querySelector('.load-error')) {
+      render();
+      return;
+    }
+
+    if (newOnes.length && !removed && !changed) {
+      $('#list').insertAdjacentHTML('afterbegin', newOnes.map(cardHtml).join(''));
+      applyFilter();
+      toast('有 ' + newOnes.length + ' 条新信息');
+    } else {
+      render();
+    }
+  } catch (e) {
+  } finally {
+    autoRefreshBusy = false;
+  }
+}
+
+setInterval(autoRefreshItems, 10000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') autoRefreshItems();
+});
+window.addEventListener('focus', autoRefreshItems);
 
 $('#refreshBtn').addEventListener('click', async () => {
   const b = $('#refreshBtn');
@@ -1685,6 +1767,5 @@ renderCategorySelect('');
 renderTypeChips();
 renderCats();
 </script>
-<script src="/auto-refresh.js"></script>
 </body>
 </html>
