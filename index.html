@@ -46,6 +46,7 @@
   .acts button.main{background:var(--brand);border-color:var(--brand);color:#fff}
   .acts button.danger{color:var(--lost);border-color:#fecaca;background:#fef2f2}
   .acts button.tiny{padding:5px 9px;font-size:11px;color:#9ca3af;border-color:#f3f4f6}
+  .acts button.fav-on{color:#b45309;border-color:#fde68a;background:#fffbeb}
   mark{background:#fef08a;color:inherit;padding:0 1px;border-radius:3px}
   .empty{text-align:center;color:var(--muted);font-size:14px;padding:50px 10px;line-height:1.7}
   .form .field{margin-bottom:12px}
@@ -66,7 +67,7 @@
   .modal-box{background:#fff;border-radius:18px;padding:18px;width:100%;max-width:400px;max-height:88vh;display:flex;flex-direction:column}
   .modal-box h4{margin:0 0 6px;font-size:16px}
   .mSub{margin:0 0 12px;font-size:13px;color:#4b5563;line-height:1.6;white-space:pre-wrap}
-  .modal-box input{width:100%;padding:11px 12px;font-size:14px;border:1px solid var(--line);border-radius:11px;outline:none;margin-bottom:12px;font-family:inherit}
+  .modal-box input,.modal-box select{width:100%;padding:11px 12px;font-size:14px;border:1px solid var(--line);border-radius:11px;outline:none;margin-bottom:10px;font-family:inherit;background:#fff}
   .contact-num{font-size:17px;font-weight:600;text-align:center;padding:14px;background:#eff6ff;border-radius:12px;color:#1d4ed8;word-break:break-all;margin-bottom:10px}
   .rep-list{overflow:auto;flex:1;margin-bottom:12px}
   .rep-item{border-bottom:1px solid var(--line);padding:10px 0}
@@ -105,6 +106,16 @@
   .home-arrow{color:#cbd5e1;font-size:24px}
   .home-tip{text-align:center;font-size:12px;color:var(--muted);margin-top:24px}
   .home-tip button{background:none;border:0;color:var(--muted);text-decoration:underline;font-size:12px;font-family:inherit;padding:0}
+  .quick-row{display:flex;gap:8px;margin-top:8px}
+  .quick-btn{flex:1;position:relative;padding:12px 6px;border:1px solid var(--line);border-radius:14px;background:#fff;font-size:13px;font-family:inherit;cursor:pointer;color:#374151}
+  .badge{position:absolute;top:-6px;right:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ef4444;color:#fff;font-size:11px;line-height:18px;text-align:center}
+  .badge.hide{display:none}
+  .sub-add{display:flex;gap:6px;margin-bottom:10px}
+  .sub-add input{flex:1;margin-bottom:0}
+  .sub-add select{width:82px;margin-bottom:0;padding:10px 6px}
+  .sub-add .primary{width:auto;margin:0;padding:0 12px;font-size:14px}
+  .sub-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .sub-row button{padding:4px 8px;border:1px solid #fecaca;background:#fef2f2;color:#ef4444;border-radius:8px;font-size:12px;font-family:inherit}
 </style>
 </head>
 <body>
@@ -164,6 +175,11 @@
       </span>
       <span class="home-arrow">›</span>
     </button>
+
+    <div class="quick-row">
+      <button class="quick-btn" id="favBtn" type="button">⭐ 收藏 <span class="badge hide" id="favBadge"></span></button>
+      <button class="quick-btn" id="subBtn" type="button">🔔 订阅 <span class="badge hide" id="subBadge"></span></button>
+    </div>
 
     <p class="home-tip">👋 <span id="homeNick">同学</span> · <button id="homeLogout" type="button">退出登录</button></p>
   </div>
@@ -311,6 +327,34 @@
   </div>
 </div>
 
+<div class="modal hide" id="favModal">
+  <div class="modal-box">
+    <h4>⭐ 我的收藏</h4>
+    <p class="mSub">收藏的失物和闲置都在这里</p>
+    <div class="rep-list" id="favList"></div>
+    <button class="ghost" id="favClose">关闭</button>
+  </div>
+</div>
+
+<div class="modal hide" id="subModal">
+  <div class="modal-box">
+    <h4>🔔 关键词订阅</h4>
+    <p class="mSub">有人发布包含关键词的信息时，这里会提醒你</p>
+    <div class="sub-add">
+      <input id="subInput" maxlength="30" placeholder="如：AirPods / 自行车">
+      <select id="subModule">
+        <option value="lost">失物</option>
+        <option value="market">二手</option>
+      </select>
+      <button class="primary" id="subAdd" type="button">添加</button>
+    </div>
+    <div class="rep-list" id="subList"></div>
+    <h4 style="font-size:14px;margin:8px 0 4px">最新匹配</h4>
+    <div class="rep-list" id="subMatches"></div>
+    <button class="ghost" id="subClose">关闭</button>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -357,6 +401,9 @@ let modalMode = 'claim';
 let adminAuth = null;
 let editingId = null;
 let fgStep = 1;
+let favorites = new Set();
+let favItems = [];
+let subscriptions = [];
 try { adminAuth = JSON.parse(sessionStorage.getItem('admin_auth') || 'null'); } catch (e) { adminAuth = null; }
 
 const $ = (s) => document.querySelector(s);
@@ -380,6 +427,42 @@ async function api(path, opt = {}) {
   }
   if (!res.ok) throw new Error(data.error || '网络错误');
   return data;
+}
+
+async function socialGet(action, extra = '') {
+  return await api('/social-api?action=' + encodeURIComponent(action) + (extra ? '&' + extra : ''));
+}
+async function socialPost(action, body = {}) {
+  return await api('/social-api?action=' + encodeURIComponent(action), { method: 'POST', body: JSON.stringify(body) });
+}
+function setBadge(sel, n) {
+  const el = $(sel);
+  if (!el) return;
+  const num = Number(n) || 0;
+  el.textContent = num > 99 ? '99+' : String(num);
+  el.classList.toggle('hide', num <= 0);
+}
+function updateFavBadge() { setBadge('#favBadge', favItems.length); }
+async function loadFavorites() {
+  try {
+    const r = await socialGet('favorites');
+    favItems = r.items || [];
+    favorites = new Set(favItems.map((x) => x.itemId));
+    updateFavBadge();
+    if (!$('#appView').classList.contains('hide')) render();
+  } catch (e) {
+    favorites = new Set();
+    favItems = [];
+    updateFavBadge();
+  }
+}
+async function refreshBadges() {
+  if (!currentUser) return;
+  try {
+    const r = await socialGet('badges');
+    setBadge('#subBadge', r.matches || 0);
+    setBadge('#favBadge', r.favorites || 0);
+  } catch (e) {}
 }
 
 function esc(s) {
@@ -417,10 +500,6 @@ function guessCategory(text) {
   const t = (text || '').toLowerCase();
   for (const r of rules) if (r.words.some((w) => t.includes(w))) return r.cat;
   return '';
-}
-function uid() {
-  try { return crypto.randomUUID(); }
-  catch (e) { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
 }
 function compress(file, max = 640, quality = 0.6) {
   return new Promise((resolve, reject) => {
@@ -484,11 +563,14 @@ function showHome() {
   $('#homeView').classList.remove('hide');
   if (currentUser) $('#homeNick').textContent = currentUser.nickname || currentUser.account;
   loadStats();
+  if (currentUser) refreshBadges();
 }
 function enterApp(user) {
   currentUser = user;
   localStorage.setItem('lf_user', JSON.stringify(user));
   showHome();
+  loadFavorites();
+  refreshBadges();
 }
 
 function categoriesForModule() {
@@ -511,7 +593,7 @@ function resetFilters() {
   renderTypeChips();
   renderCats();
 }
-function enterModule(mod) {
+function enterModule(mod, keyword) {
   currentModule = mod === 'market' ? 'market' : 'lost';
   $('#homeView').classList.add('hide');
   $('#appView').classList.remove('hide');
@@ -533,6 +615,7 @@ function enterModule(mod) {
   form.querySelector('[name=desc]').placeholder = market ? '新旧程度、使用情况、交易方式…' : '颜色、牌子、有什么特征…';
   if (currentUser) $('#nickName').textContent = currentUser.nickname || currentUser.account;
   resetFilters();
+  if (keyword) qEl.value = keyword;
   resetForm();
   load();
 }
@@ -554,6 +637,8 @@ async function doLogout() {
   localStorage.removeItem('lf_token');
   localStorage.removeItem('lf_user');
   currentUser = null;
+  favorites.clear(); favItems = []; subscriptions = [];
+  setBadge('#subBadge', 0); setBadge('#favBadge', 0);
   showAuth();
   toast('已退出登录');
 }
@@ -703,11 +788,13 @@ function cardHtml(it) {
   const done = it.status === 'done';
   const market = it.module === 'market';
   const old = !done && (Date.now() - it.createdAt) > OLD_DAYS * 86400000;
+  const fav = favorites.has(it.id);
   const tag = market
     ? '<span class="tag market">闲置</span>'
     : (it.type === 'found' ? '<span class="tag found">拾获</span>' : '<span class="tag lost">丢失</span>');
   const price = market && it.price ? '<span class="price">¥' + esc(it.price) + '</span>' : '';
   const cond = market && it.condition ? '<span class="tag cond">' + esc(it.condition) + '</span>' : '';
+  const favBtn = '<button class="' + (fav ? 'fav-on' : '') + '" data-act="fav" data-id="' + it.id + '">' + (fav ? '★ 已收藏' : '☆ 收藏') + '</button>';
 
   let btns = '';
   if (mine) {
@@ -715,9 +802,14 @@ function cardHtml(it) {
              + (done ? '重新上架' : (market ? '✓ 已售出' : '✓ 已处理完')) + '</button>'
          + '<button data-act="edit" data-id="' + it.id + '">编辑</button>'
          + '<button class="danger" data-act="del" data-id="' + it.id + '">删除</button>';
+  } else if (market) {
+    btns = '<button class="main" data-act="claim" data-id="' + it.id + '">联系卖家</button>'
+         + favBtn
+         + '<button class="tiny" data-act="report" data-id="' + it.id + '">举报</button>';
   } else {
     btns = '<button class="main" data-act="claim" data-id="' + it.id + '">'
-             + (market ? '联系卖家' : (it.needsAnswer ? '我要认领' : '看联系方式')) + '</button>'
+             + (it.needsAnswer ? '我要认领' : '看联系方式') + '</button>'
+         + favBtn
          + '<button class="tiny" data-act="report" data-id="' + it.id + '">举报</button>';
   }
   if (adminAuth) btns += '<button class="danger" data-act="adm_del" data-id="' + it.id + '">管理员删除</button>';
@@ -803,12 +895,12 @@ async function load() {
         }
       }
       return {
-        id: r.id, ownerName: r.ownerName || '', title: r.title, type: r.type,
-        category: r.category || '其他', place: r.place || '', time: r.time || '',
-        desc, condition, image: r.image || '', claimQuestion: r.claimQuestion || '',
-        needsAnswer: !!r.needsAnswer, isMine: !!r.isMine, reports: r.reports || 0,
-        status: r.status, createdAt: r.createdAt || 0, module,
-        price: r.price || '', contact: r.contact || ''
+        id: r.id, ownerName: r.ownerName || '', ownerId: r.ownerId || r.owner_id || '',
+        title: r.title, type: r.type, category: r.category || '其他',
+        place: r.place || '', time: r.time || '', desc, condition, image: r.image || '',
+        claimQuestion: r.claimQuestion || '', needsAnswer: !!r.needsAnswer,
+        isMine: !!r.isMine, reports: r.reports || 0, status: r.status,
+        createdAt: r.createdAt || 0, module, price: r.price || '', contact: r.contact || ''
       };
     });
     render();
@@ -918,7 +1010,7 @@ form.addEventListener('submit', async (e) => {
   const btn = form.querySelector('button[type=submit]');
   const isEditing = !!editingId;
   btn.disabled = true;
-  btn.textContent = isEditing ? '保存中…' : (currentModule === 'market' ? '发布中…' : '发布中…');
+  btn.textContent = isEditing ? '保存中…' : '发布中…';
   try {
     const title = form.querySelector('[name=title]').value.trim();
     if (!title) throw new Error('请填写物品名称');
@@ -974,6 +1066,83 @@ form.addEventListener('submit', async (e) => {
   finally { btn.disabled = false; btn.textContent = editingId ? '保存修改' : (currentModule === 'market' ? '发布闲置' : '发布'); }
 });
 
+async function toggleFavorite(id) {
+  const isFav = favorites.has(id);
+  try {
+    await socialPost(isFav ? 'unfavorite' : 'favorite', { itemId: id });
+    if (isFav) {
+      favorites.delete(id);
+      favItems = favItems.filter((x) => x.itemId !== id);
+    } else {
+      favorites.add(id);
+    }
+    updateFavBadge();
+    render();
+    toast(isFav ? '已取消收藏' : '已收藏 ⭐');
+  } catch (e) { toast(e.message || '操作失败'); }
+}
+
+async function openFavorites() {
+  $('#favModal').classList.remove('hide');
+  $('#favList').innerHTML = '<div class="empty" style="padding:20px">加载中…</div>';
+  try {
+    const r = await socialGet('favorites');
+    favItems = r.items || [];
+    favorites = new Set(favItems.map((x) => x.itemId));
+    updateFavBadge();
+    render();
+    if (!favItems.length) {
+      $('#favList').innerHTML = '<div class="empty" style="padding:20px">还没有收藏，点商品上的「☆ 收藏」</div>';
+      return;
+    }
+    $('#favList').innerHTML = favItems.map((it) =>
+      '<div class="rep-item"><b>' + esc(it.title) + '</b>'
+      + '<div class="rep-meta">' + (it.module === 'market' ? '🛒 二手' : '🎒 失物')
+      + ' · ' + (it.price ? '¥' + esc(it.price) : '无价格') + ' · 👤 ' + esc(it.ownerName || '同学') + '</div>'
+      + '<button data-fav-del="' + esc(it.itemId) + '">取消收藏</button>'
+      + '<button data-fav-go="' + esc(it.itemId) + '">去看看</button></div>'
+    ).join('');
+  } catch (e) {
+    $('#favList').innerHTML = '<div class="empty" style="padding:20px">' + esc(e.message) + '</div>';
+  }
+}
+
+function renderSubList() {
+  if (!subscriptions.length) {
+    $('#subList').innerHTML = '<div class="empty" style="padding:14px">还没有订阅，输入关键词添加</div>';
+    return;
+  }
+  $('#subList').innerHTML = subscriptions.map((s) =>
+    '<div class="sub-row"><span>🔔 ' + esc(s.keyword) + ' · ' + (s.module === 'market' ? '二手' : '失物') + '</span>'
+    + '<button data-sub-del="' + esc(s.id) + '">删除</button></div>'
+  ).join('');
+}
+
+async function openSubscriptions() {
+  $('#subModal').classList.remove('hide');
+  $('#subList').innerHTML = '<div class="empty" style="padding:14px">加载中…</div>';
+  $('#subMatches').innerHTML = '';
+  try {
+    const [subs, matches] = await Promise.all([socialGet('subscriptions'), socialGet('matches')]);
+    subscriptions = subs.items || [];
+    renderSubList();
+    const list = matches.items || [];
+    if (!list.length) {
+      $('#subMatches').innerHTML = '<div class="empty" style="padding:14px">暂时没有新匹配</div>';
+    } else {
+      $('#subMatches').innerHTML = list.map((it) =>
+        '<div class="rep-item"><b>' + esc(it.title) + '</b>'
+        + '<div class="rep-meta">' + (it.module === 'market' ? '🛒 二手' : '🎒 失物') + ' · 关键词：' + esc(it.keyword) + ' · 👤 ' + esc(it.ownerName || '同学') + '</div>'
+        + '<button data-sub-go="' + esc(it.id) + '" data-module="' + esc(it.module) + '" data-keyword="' + esc(it.keyword) + '">去看看</button></div>'
+      ).join('');
+    }
+    try { await socialPost('seenMatches', {}); } catch (e) {}
+    refreshBadges();
+  } catch (e) {
+    $('#subList').innerHTML = '<div class="empty" style="padding:14px">' + esc(e.message) + '</div>';
+  }
+}
+
 listEl.addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-act]');
   if (!b) return;
@@ -981,6 +1150,7 @@ listEl.addEventListener('click', async (e) => {
   const act = b.dataset.act;
   if (act === 'claim') return openClaim(id);
   if (act === 'edit') return openEdit(id);
+  if (act === 'fav') return toggleFavorite(id);
 
   if (act === 'report') {
     if (!confirm('举报这条信息？如果是误报请别点。累计 3 人举报会自动下架。')) return;
@@ -1162,6 +1332,62 @@ $('#repList').addEventListener('click', async (e) => {
     }
     await load(); openReports();
   } catch (err) { toast(err.message || '操作失败'); }
+});
+
+$('#favBtn').addEventListener('click', openFavorites);
+$('#favClose').addEventListener('click', () => $('#favModal').classList.add('hide'));
+$('#favModal').addEventListener('click', (e) => { if (e.target.id === 'favModal') $('#favModal').classList.add('hide'); });
+$('#favList').addEventListener('click', async (e) => {
+  const del = e.target.closest('[data-fav-del]');
+  const go = e.target.closest('[data-fav-go]');
+  if (del) {
+    await toggleFavorite(del.dataset.favDel);
+    await openFavorites();
+    return;
+  }
+  if (go) {
+    const it = favItems.find((x) => x.itemId === go.dataset.favGo);
+    if (it) {
+      $('#favModal').classList.add('hide');
+      enterModule(it.module, it.title);
+    }
+  }
+});
+
+$('#subBtn').addEventListener('click', openSubscriptions);
+$('#subClose').addEventListener('click', () => $('#subModal').classList.add('hide'));
+$('#subModal').addEventListener('click', (e) => { if (e.target.id === 'subModal') $('#subModal').classList.add('hide'); });
+$('#subAdd').addEventListener('click', async () => {
+  const keyword = $('#subInput').value.trim();
+  const module = $('#subModule').value;
+  if (!keyword) return toast('请输入关键词');
+  try {
+    await socialPost('subscribe', { keyword, module });
+    $('#subInput').value = '';
+    toast('订阅成功 🔔');
+    const r = await socialGet('subscriptions');
+    subscriptions = r.items || [];
+    renderSubList();
+    refreshBadges();
+  } catch (e) { toast(e.message || '订阅失败'); }
+});
+$('#subList').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-sub-del]');
+  if (!b) return;
+  try {
+    await socialPost('unsubscribe', { id: b.dataset.subDel });
+    toast('已取消订阅');
+    const r = await socialGet('subscriptions');
+    subscriptions = r.items || [];
+    renderSubList();
+    refreshBadges();
+  } catch (e) { toast(e.message || '操作失败'); }
+});
+$('#subMatches').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sub-go]');
+  if (!b) return;
+  $('#subModal').classList.add('hide');
+  enterModule(b.dataset.module, b.dataset.keyword);
 });
 
 if (adminAuth) {
