@@ -6,7 +6,24 @@ export async function onRequest(context) {
     return response;
   }
 
-  const guestScript = `
+  const headScript = `
+<script>
+(function(){
+  try {
+    var token = localStorage.getItem('lf_token');
+    var isLogin = false;
+    try {
+      isLogin = new URLSearchParams(location.search).get('login') === '1';
+    } catch (e) {}
+    if (!token && !isLogin) {
+      location.replace('/browse.html');
+    }
+  } catch (e) {}
+})();
+</script>`;
+
+  const bodyScript = `
+<script src="/features-widget.js?v=4" defer></script>
 <script>
 (function(){
   function add(){
@@ -38,12 +55,14 @@ export async function onRequest(context) {
 </script>`;
 
   return new HTMLRewriter()
+    .on('head', {
+      element(element) {
+        element.append(headScript, { html: true });
+      }
+    })
     .on('body', {
       element(element) {
-        element.append(
-          '<script src="/features-widget.js?v=3" defer></script>' + guestScript,
-          { html: true }
-        );
+        element.append(bodyScript, { html: true });
       }
     })
     .transform(response);
