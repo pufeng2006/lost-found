@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>川电机校园服务 · 游客浏览</title>
+<style>
+  :root{--bg:#f5f7fa;--card:#fff;--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--brand:#2563eb;--lost:#ef4444;--found:#10b981;--market:#8b5cf6}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;touch-action:manipulation}
+  .wrap{max-width:680px;margin:0 auto;padding:14px 14px 40px}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+  .brand{font-size:15px;font-weight:800}
+  .login-link{flex:0 0 auto;background:var(--brand);color:#fff;text-decoration:none;font-size:12.5px;font-weight:700;padding:8px 12px;border-radius:999px}
+  .hero{background:#fff;border-radius:18px;padding:16px 16px 14px;margin-bottom:10px;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+  .hero h1{margin:0 0 4px;font-size:22px;letter-spacing:-.3px}
+  .hero p{margin:0;color:var(--muted);font-size:12.5px;line-height:1.6}
+  .announce{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.6;margin:0 0 10px;white-space:pre-wrap}
+  .dev{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:11px 12px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,.03)}
+  .dev-title{font-size:12px;font-weight:800;color:#475569;text-align:center;margin-bottom:8px}
+  .dev-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:6px}
+  .dev-item{display:flex;flex-direction:column;align-items:center;gap:3px;background:#f8fafc;border:1px solid #eef2f7;border-radius:10px;padding:7px 4px;text-align:center}
+  .dev-icon{font-size:18px;line-height:1}
+  .dev-name{font-size:10px;color:#475569;line-height:1.3;word-break:break-word}
+  .searchbox{margin:10px 0 8px}
+  .searchbox input{width:100%;padding:13px 15px;font-size:15px;border:2px solid var(--line);border-radius:14px;outline:none;background:#fff;font-family:inherit}
+  .searchbox input:focus{border-color:var(--brand);box-shadow:0 0 0 4px rgba(37,99,235,.10)}
+  .tabs{display:flex;gap:8px;margin-bottom:8px}
+  .tab{flex:1;padding:10px 8px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:13.5px;font-weight:700;color:#64748b;cursor:pointer;font-family:inherit}
+  .tab.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  .chips{display:flex;gap:7px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;color:#475569;font-size:12px;cursor:pointer;white-space:nowrap;font-family:inherit}
+  .chip.on{background:#eef2ff;border-color:#c7d2fe;color:#4338ca;font-weight:700}
+  .stats{font-size:12px;color:var(--muted);margin:0 0 10px}
+  .card{background:#fff;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.06);margin-bottom:12px}
+  .card .top{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+  .tag{font-size:11px;padding:3px 8px;border-radius:8px;color:#fff}
+  .tag.lost{background:var(--lost)}
+  .tag.found{background:var(--found)}
+  .tag.market{background:var(--market)}
+  .cat{font-size:11px;padding:3px 8px;border-radius:8px;background:#eef2ff;color:#4338ca}
+  .price{color:var(--lost);font-weight:700;font-size:14px;margin-left:auto}
+  .card h3{margin:2px 0 6px;font-size:16px;line-height:1.4;word-break:break-word}
+  .desc{margin:0 0 8px;font-size:13px;color:#4b5563;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+  .card img{width:100%;max-height:180px;object-fit:cover;border-radius:10px;margin:4px 0 10px;display:block;background:#f3f4f6}
+  .meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);margin-bottom:10px}
+  .bottom{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+  .time{font-size:11px;color:#9ca3af;margin-right:auto}
+  .contact-btn{font-size:12px;padding:7px 12px;border-radius:9px;background:var(--brand);color:#fff;text-decoration:none;font-weight:700}
+  .empty{text-align:center;color:var(--muted);font-size:14px;padding:42px 10px;line-height:1.7}
+  .loading{text-align:center;color:var(--muted);font-size:13px;padding:32px 10px}
+  .foot{text-align:center;font-size:11px;color:#9ca3af;margin-top:24px;line-height:1.7}
+  .foot a{color:var(--brand);text-decoration:none}
+  @media(max-width:360px){.wrap{padding:10px 10px 30px}.hero h1{font-size:20px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">🎒 川电机校园服务</div>
+    <a class="login-link" href="/?login=1">登录 / 发布</a>
+  </div>
+
+  <section class="hero">
+    <h1>先随便看看</h1>
+    <p>失物招领 · 校园闲置 · 不用登录也能浏览</p>
+  </section>
+
+  <div class="announce" id="announce" style="display:none"></div>
+
+  <section class="dev" id="devBox" style="display:none">
+    <div class="dev-title">🚧 正在开发的功能</div>
+    <div class="dev-list" id="devList"></div>
+  </section>
+
+  <div class="searchbox">
+    <input id="q" type="search" placeholder="搜关键词：耳机 / 图书馆 / 校园卡" autocomplete="off">
+  </div>
+
+  <div class="tabs">
+    <button class="tab on" data-module="lost" type="button">🎒 失物招领</button>
+    <button class="tab" data-module="market" type="button">🛒 校园闲置</button>
+  </div>
+
+  <div class="chips" id="catChips"></div>
+  <p class="stats" id="stats">加载中…</p>
+  <div id="list" class="loading">正在加载…</div>
+
+  <p class="foot">想发布信息或联系对方？<a href="/?login=1">登录 / 注册</a></p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var API = '/public-items';
+  var currentModule = 'lost';
+  var items = [];
+  var keyword = '';
+  var currentCat = '';
+
+  var listEl = document.getElementById('list');
+  var statsEl = document.getElementById('stats');
+  var qEl = document.getElementById('q');
+  var chipsEl = document.getElementById('catChips');
+  var announceEl = document.getElementById('announce');
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function timeAgo(ts) {
+    var d = Date.now() - (ts || 0);
+    var m = Math.floor(d / 60000);
+    if (m < 1) return '刚刚';
+    if (m < 60) return m + ' 分钟前';
+    var h = Math.floor(m / 60);
+    if (h < 24) return h + ' 小时前';
+    var day = Math.floor(h / 24);
+    if (day < 30) return day + ' 天前';
+    return new Date(ts).toLocaleDateString('zh-CN');
+  }
+
+  function getCondition(desc) {
+    var m = String(desc || '').match(/^【成色】([^\n]*)/);
+    return m ? m[1].trim() : '';
+  }
+
+  function cleanDesc(desc) {
+    return String(desc || '').replace(/^【成色】[^\n]*\n?/, '');
+  }
+
+  function renderCats() {
+    var cats = ['全部'];
+    items.forEach(function (it) {
+      if (it.category && cats.indexOf(it.category) === -1) cats.push(it.category);
+    });
+
+    if (currentCat && cats.indexOf(currentCat) === -1) currentCat = '';
+
+    chipsEl.innerHTML = cats.map(function (c) {
+      var val = c === '全部' ? '' : c;
+      return '<button type="button" class="chip' + (currentCat === val ? ' on' : '') + '" data-cat="' + esc(val) + '">' + esc(c) + '</button>';
+    }).join('');
+  }
+
+  function filtered() {
+    var kw = keyword.trim().toLowerCase();
+    return items.filter(function (it) {
+      if (currentCat && it.category !== currentCat) return false;
+      if (!kw) return true;
+      var hay = [it.title, it.description, it.place, it.category].join(' ').toLowerCase();
+      return hay.indexOf(kw) !== -1;
+    });
+  }
+
+  function cardHtml(it) {
+    var isMarket = it.module === 'market';
+    var tag = isMarket
+      ? '<span class="tag market">二手</span>'
+      : (it.type === 'found' ? '<span class="tag found">拾获</span>' : '<span class="tag lost">丢失</span>');
+
+    var price = isMarket && it.price ? '<span class="price">¥' + esc(it.price) + '</span>' : '';
+    var cond = isMarket ? getCondition(it.description) : '';
+    var desc = cleanDesc(it.description);
+
+    return '<article class="card">'
+      + '<div class="top">' + tag
+      + '<span class="cat">' + esc(it.category || '其他') + '</span>'
+      + (cond ? '<span class="cat">' + esc(cond) + '</span>' : '')
+      + price + '</div>'
+      + '<h3>' + esc(it.title) + '</h3>'
+      + (it.image_url ? '<img src="' + esc(it.image_url) + '" alt="物品照片" loading="lazy" decoding="async">' : '')
+      + (desc ? '<p class="desc">' + esc(desc) + '</p>' : '')
+      + '<div class="meta">'
+      + '<span>👤 ' + esc(it.owner_name || '同学') + '</span>'
+      + (it.place ? '<span>📍 ' + esc(it.place) + '</span>' : '')
+      + (it.happened_on ? '<span>🗓 ' + esc(it.happened_on) + '</span>' : '')
+      + '</div>'
+      + '<div class="bottom"><span class="time">' + timeAgo(it.created_at) + '</span>'
+      + '<a class="contact-btn" href="/?login=1">登录后联系</a></div>'
+      + '</article>';
+  }
+
+  function render() {
+    var arr = filtered();
+
+    statsEl.textContent = arr.length ? ('共 ' + arr.length + ' 条') : '暂无信息';
+
+    if (!arr.length) {
+      listEl.className = 'empty';
+      listEl.innerHTML = (keyword.trim() || currentCat)
+        ? '没有匹配的信息，换个关键词试试'
+        : '还没有人发布，登录后发第一条吧';
+      return;
+    }
+
+    listEl.className = '';
+    listEl.innerHTML = arr.map(cardHtml).join('');
+    renderCats();
+  }
+
+  async function load() {
+    listEl.className = 'loading';
+    listEl.textContent = '正在加载…';
+    statsEl.textContent = '加载中…';
+
+    try {
+      var res = await fetch(API + '?module=' + currentModule + '&t=' + Date.now(), { cache: 'no-store' });
+      var data = await res.json().catch(function () { return {}; });
+      if (!res.ok || !data.ok) throw new Error(data.error || '加载失败');
+
+      items = data.items || [];
+
+      if (currentCat && !items.some(function (it) { return it.category === currentCat; })) {
+        currentCat = '';
+      }
+
+      renderCats();
+      render();
+    } catch (e) {
+      listEl.className = 'empty';
+      listEl.textContent = '加载失败：' + (e.message || '网络错误');
+      statsEl.textContent = '';
+    }
+  }
+
+  async function loadFeatures() {
+    try {
+      var res = await fetch('/features?t=' + Date.now(), { cache: 'no-store' });
+      var data = await res.json();
+      if (!data.ok || !data.features || !data.features.length) return;
+
+      document.getElementById('devBox').style.display = 'block';
+      document.getElementById('devList').innerHTML = data.features.map(function (f) {
+        return '<div class="dev-item">'
+          + '<span class="dev-icon">' + esc(f.icon || '✨') + '</span>'
+          + '<span class="dev-name">' + esc(f.name || '') + '</span>'
+          + '</div>';
+      }).join('');
+    } catch (e) {}
+  }
+
+  async function loadAnnouncement() {
+    try {
+      var res = await fetch('/announcements?t=' + Date.now(), { cache: 'no-store' });
+      var data = await res.json();
+      if (data && data.external) {
+        announceEl.style.display = 'block';
+        announceEl.textContent = '📢 ' + data.external;
+      }
+    } catch (e) {}
+  }
+
+  qEl.addEventListener('input', function () {
+    keyword = qEl.value;
+    render();
+  });
+
+  chipsEl.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-cat]');
+    if (!b) return;
+    currentCat = b.dataset.cat || '';
+    renderCats();
+    render();
+  });
+
+  document.querySelectorAll('.tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      currentModule = tab.dataset.module === 'market' ? 'market' : 'lost';
+      document.querySelectorAll('.tab').forEach(function (x) {
+        x.classList.toggle('on', x === tab);
+      });
+      currentCat = '';
+      load();
+    });
+  });
+
+  load();
+  loadFeatures();
+  loadAnnouncement();
+
+  setInterval(function () {
+    if (!document.hidden) load();
+  }, 30000);
+})();
+</script>
+</body>
+</html>
