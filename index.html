@@ -79,6 +79,17 @@
   .rep-item .rep-meta{font-size:12px;color:#6b7280;margin:4px 0 8px}
   .rep-item button{padding:5px 10px;font-size:12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;margin-right:6px;font-family:inherit}
   .rep-item button.danger{color:var(--lost);border-color:#fecaca;background:#fef2f2}
+  .user-row{border-bottom:1px solid var(--line);padding:10px 0}
+  .user-row .u-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+  .user-row .u-name{font-weight:600}
+  .user-row .u-meta{font-size:11px;color:var(--muted);margin:3px 0 8px;word-break:break-all}
+  .user-row .u-acts{display:flex;gap:6px;flex-wrap:wrap}
+  .user-row button{padding:5px 10px;font-size:12px;border:1px solid var(--line);border-radius:8px;background:#fff;font-family:inherit;cursor:pointer}
+  .user-row button.warn{color:#b45309;border-color:#fde68a;background:#fffbeb}
+  .user-row button.danger{color:#ef4444;border-color:#fecaca;background:#fef2f2}
+  .u-status{font-size:11px;padding:2px 7px;border-radius:6px;background:#ecfdf5;color:#059669;white-space:nowrap}
+  .u-status.muted{background:#fffbeb;color:#b45309}
+  .u-status.banned{background:#fef2f2;color:#dc2626}
   .auth-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
   .auth-card{background:#fff;border-radius:20px;padding:24px 20px;width:100%;max-width:390px;box-shadow:0 8px 30px rgba(0,0,0,.08)}
   .auth-card h1{font-size:21px;margin:0 0 4px;text-align:center}
@@ -313,6 +324,7 @@
     <p class="tip" id="count"></p>
     <p class="tip">
       <button id="announceBtn" type="button" class="hide">公告管理</button>
+      <button id="usersBtn" type="button" class="hide">管理账号</button>
       <button id="reportsBtn" type="button" class="hide">举报记录</button>
     </p>
   </div>
@@ -353,6 +365,16 @@
       <button class="primary" id="annSave" style="margin:0">保存公告</button>
       <button class="ghost" id="annCancel">关闭</button>
     </div>
+  </div>
+</div>
+
+<div class="modal hide" id="userModal">
+  <div class="modal-box">
+    <h4>👤 管理账号</h4>
+    <p class="mSub">可以禁言一天，或直接永久封号。封号后该账号不能登录和发布。</p>
+    <input id="userSearch" placeholder="搜索账号或昵称">
+    <div class="rep-list" id="userList"></div>
+    <button class="ghost" id="userClose">关闭</button>
   </div>
 </div>
 
@@ -407,6 +429,7 @@
 const API_BASE = '';
 let loadingCount = 0;
 let announcementData = { external: '', internal: '' };
+let userSearchTimer = null;
 
 document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturechange', function (e) { e.preventDefault(); }, { passive: false });
@@ -651,6 +674,7 @@ function clearAdmin() {
   if ($('#adminBtn')) $('#adminBtn').textContent = '管理';
   if ($('#authAdminBtn')) $('#authAdminBtn').textContent = '管理员入口';
   if ($('#announceBtn')) $('#announceBtn').classList.add('hide');
+  if ($('#usersBtn')) $('#usersBtn').classList.add('hide');
   if ($('#reportsBtn')) $('#reportsBtn').classList.add('hide');
   if (!$('#appView').classList.contains('hide')) applyFilter();
 }
@@ -1385,6 +1409,7 @@ $('#mOk').addEventListener('click', async () => {
       if ($('#adminBtn')) $('#adminBtn').textContent = '退出管理';
       if ($('#authAdminBtn')) $('#authAdminBtn').textContent = '退出管理模式';
       if ($('#announceBtn')) $('#announceBtn').classList.remove('hide');
+      if ($('#usersBtn')) $('#usersBtn').classList.remove('hide');
       $('#reportsBtn').classList.remove('hide');
       $('#modal').classList.add('hide');
 
@@ -1464,6 +1489,83 @@ $('#annSave').addEventListener('click', async () => {
     toast('公告已保存');
   } catch (e) { toast(e.message || '保存失败'); }
   finally { btn.disabled = false; btn.textContent = '保存公告'; }
+});
+
+async function openUsers() {
+  if (!adminAuth) return toast('请先进入管理模式');
+  $('#userModal').classList.remove('hide');
+  $('#userList').innerHTML = loadingHtml('用户列表加载中…');
+  await loadUsers('');
+}
+
+async function loadUsers(q) {
+  if (!adminAuth) return;
+  try {
+    const r = await api('/admin-users', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'list', account: adminAuth.account, password: adminAuth.password, q })
+    });
+    const list = r.items || [];
+    if (!list.length) {
+      $('#userList').innerHTML = '<div class="empty" style="padding:20px">没有找到用户</div>';
+      return;
+    }
+    $('#userList').innerHTML = list.map((u) => {
+      const muted = Number(u.mutedUntil) > Date.now();
+      const banned = !!u.banned;
+      const status = u.isAdmin
+        ? '<span class="u-status">管理员</span>'
+        : banned
+          ? '<span class="u-status banned">已封号</span>'
+          : muted
+            ? '<span class="u-status muted">禁言到 ' + new Date(Number(u.mutedUntil)).toLocaleString('zh-CN') + '</span>'
+            : '<span class="u-status">正常</span>';
+      let acts = '';
+      if (!u.isAdmin) {
+        if (banned) {
+          acts = '<button data-user-act="unban" data-user-id="' + esc(u.id) + '">解封</button>';
+        } else {
+          acts = '<button class="warn" data-user-act="mute" data-user-id="' + esc(u.id) + '">禁言一天</button>'
+               + '<button class="danger" data-user-act="ban" data-user-id="' + esc(u.id) + '">直接封号</button>';
+          if (muted) acts += '<button data-user-act="unmute" data-user-id="' + esc(u.id) + '">解除禁言</button>';
+        }
+      }
+      return '<div class="user-row">'
+        + '<div class="u-top"><span class="u-name">' + esc(u.nickname || '同学') + '</span>' + status + '</div>'
+        + '<div class="u-meta">账号：' + esc(u.account) + ' · 发布 ' + (u.postCount || 0) + ' 条</div>'
+        + (acts ? '<div class="u-acts">' + acts + '</div>' : '')
+        + '</div>';
+    }).join('');
+  } catch (e) {
+    showLoadError($('#userList'), () => loadUsers(q));
+  }
+}
+
+async function userAction(act, userId) {
+  if (!adminAuth) return;
+  try {
+    await api('/admin-users', {
+      method: 'POST',
+      body: JSON.stringify({ action: act, userId, account: adminAuth.account, password: adminAuth.password })
+    });
+    toast(act === 'ban' ? '已永久封号' : act === 'unban' ? '已解封' : act === 'mute' ? '已禁言一天' : '已解除禁言');
+    await loadUsers($('#userSearch').value.trim());
+  } catch (e) {
+    toast(e.message || '操作失败');
+  }
+}
+
+$('#usersBtn').addEventListener('click', openUsers);
+$('#userClose').addEventListener('click', () => $('#userModal').classList.add('hide'));
+$('#userModal').addEventListener('click', (e) => { if (e.target.id === 'userModal') $('#userModal').classList.add('hide'); });
+$('#userList').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-user-act]');
+  if (!b) return;
+  userAction(b.dataset.userAct, b.dataset.userId);
+});
+$('#userSearch').addEventListener('input', () => {
+  clearTimeout(userSearchTimer);
+  userSearchTimer = setTimeout(() => loadUsers($('#userSearch').value.trim()), 300);
 });
 
 async function openReports() {
@@ -1576,6 +1678,7 @@ if (adminAuth) {
   if ($('#adminBtn')) $('#adminBtn').textContent = '退出管理';
   if ($('#authAdminBtn')) $('#authAdminBtn').textContent = '退出管理模式';
   if ($('#announceBtn')) $('#announceBtn').classList.remove('hide');
+  if ($('#usersBtn')) $('#usersBtn').classList.remove('hide');
   $('#reportsBtn').classList.remove('hide');
 }
 renderCategorySelect('');
