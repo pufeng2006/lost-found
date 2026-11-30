@@ -1,16 +1,22 @@
+const JSON_HEADERS = {
+  'Content-Type': 'application/json; charset=utf-8',
+  'Cache-Control': 'no-store'
+};
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
+}
+
+function bad(msg, status = 400) {
+  return json({ error: msg }, status);
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   const db = env.DB;
   const url = new URL(request.url);
   const action = url.searchParams.get('action') || '';
   const method = request.method;
-
-  const headers = {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store'
-  };
-  const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
-  const bad = (msg, status = 400) => json({ error: msg }, status);
 
   try {
     const user = await getAuthUser(request, db);
