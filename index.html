@@ -69,7 +69,9 @@
   .modal-box{background:#fff;border-radius:18px;padding:18px;width:100%;max-width:400px;max-height:88vh;display:flex;flex-direction:column}
   .modal-box h4{margin:0 0 6px;font-size:16px}
   .mSub{margin:0 0 12px;font-size:13px;color:#4b5563;line-height:1.6;white-space:pre-wrap}
-  .modal-box input,.modal-box select{width:100%;padding:11px 12px;font-size:14px;border:1px solid var(--line);border-radius:11px;outline:none;margin-bottom:10px;font-family:inherit;background:#fff}
+  .modal-box input,.modal-box select,.modal-box textarea{width:100%;padding:11px 12px;font-size:14px;border:1px solid var(--line);border-radius:11px;outline:none;margin-bottom:10px;font-family:inherit;background:#fff}
+  .modal-box textarea{resize:vertical;min-height:70px}
+  .ann-label{display:block;font-size:12px;color:var(--muted);margin:6px 0 4px}
   .contact-num{font-size:17px;font-weight:600;text-align:center;padding:14px;background:#eff6ff;border-radius:12px;color:#1d4ed8;word-break:break-all;margin-bottom:10px}
   .rep-list{overflow:auto;flex:1;margin-bottom:12px}
   .rep-item{border-bottom:1px solid var(--line);padding:10px 0}
@@ -134,10 +136,13 @@
   .load-error{text-align:center;padding:36px 16px;color:var(--muted);font-size:14px;line-height:1.7}
   .load-error-icon{font-size:30px;margin-bottom:6px}
   .retry-btn{margin-top:10px;padding:9px 18px;border:1px solid var(--brand);border-radius:10px;background:#eff6ff;color:var(--brand);font-size:14px;font-family:inherit;cursor:pointer}
+  .notice-banner{background:#fffbeb;border-bottom:1px solid #fde68a;color:#92400e;padding:10px 14px;font-size:13px;line-height:1.6;white-space:pre-wrap;position:relative;z-index:70}
+  .notice-banner b{display:block;margin-bottom:2px;color:#b45309}
 </style>
 </head>
 <body>
 <div class="loading-bar" id="loadingBar"></div>
+<div class="notice-banner hide" id="globalNotice"></div>
 
 <div id="authView">
   <div class="auth-wrap">
@@ -307,6 +312,7 @@
     <div id="list"></div>
     <p class="tip" id="count"></p>
     <p class="tip">
+      <button id="announceBtn" type="button" class="hide">公告管理</button>
       <button id="reportsBtn" type="button" class="hide">举报记录</button>
     </p>
   </div>
@@ -332,6 +338,21 @@
     <p class="mSub">这里是被举报过的信息，可以删除或忽略</p>
     <div class="rep-list" id="repList"></div>
     <button class="ghost" id="repClose">关闭</button>
+  </div>
+</div>
+
+<div class="modal hide" id="annModal">
+  <div class="modal-box">
+    <h4>📢 公告管理</h4>
+    <p class="mSub">站外公告只显示在登录页；站内公告登录后显示在所有页面最上面。留空表示关闭对应公告。</p>
+    <label class="ann-label">站外公告（登录页）</label>
+    <textarea id="annExternal" maxlength="500" placeholder="不填则关闭站外公告"></textarea>
+    <label class="ann-label">站内公告（登录后）</label>
+    <textarea id="annInternal" maxlength="500" placeholder="不填则关闭站内公告"></textarea>
+    <div class="row">
+      <button class="primary" id="annSave" style="margin:0">保存公告</button>
+      <button class="ghost" id="annCancel">关闭</button>
+    </div>
   </div>
 </div>
 
@@ -385,6 +406,7 @@
 <script>
 const API_BASE = '';
 let loadingCount = 0;
+let announcementData = { external: '', internal: '' };
 
 document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturechange', function (e) { e.preventDefault(); }, { passive: false });
@@ -512,6 +534,28 @@ async function refreshBadges() {
     setBadge('#favBadge', r.favorites || 0);
   } catch (e) {}
 }
+async function loadAnnouncements() {
+  try {
+    const r = await api('/announcements');
+    announcementData = { external: r.external || '', internal: r.internal || '' };
+    renderNotice();
+  } catch (e) {}
+}
+function renderNotice() {
+  const box = $('#globalNotice');
+  if (!box) return;
+  const text = currentUser ? announcementData.internal : announcementData.external;
+  if (!text) {
+    box.classList.add('hide');
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = '<b>📢 公告</b>';
+  const span = document.createElement('span');
+  span.textContent = text;
+  box.appendChild(span);
+  box.classList.remove('hide');
+}
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -606,6 +650,7 @@ function clearAdmin() {
   document.body.classList.remove('admin-on');
   if ($('#adminBtn')) $('#adminBtn').textContent = '管理';
   if ($('#authAdminBtn')) $('#authAdminBtn').textContent = '管理员入口';
+  if ($('#announceBtn')) $('#announceBtn').classList.add('hide');
   if ($('#reportsBtn')) $('#reportsBtn').classList.add('hide');
   if (!$('#appView').classList.contains('hide')) applyFilter();
 }
@@ -624,6 +669,7 @@ function showAuth() {
   $('#authView').classList.remove('hide');
   items = [];
   listEl.innerHTML = '';
+  renderNotice();
 }
 function showHome() {
   $('#authView').classList.add('hide');
@@ -632,6 +678,7 @@ function showHome() {
   if (currentUser) $('#homeNick').textContent = currentUser.nickname || currentUser.account;
   loadStats();
   if (currentUser) refreshBadges();
+  renderNotice();
 }
 function enterApp(user) {
   currentUser = user;
@@ -639,6 +686,7 @@ function enterApp(user) {
   showHome();
   loadFavorites();
   refreshBadges();
+  loadAnnouncements();
 }
 
 function categoriesForModule() {
@@ -708,6 +756,7 @@ async function doLogout() {
   favorites.clear(); favItems = []; subscriptions = [];
   setBadge('#subBadge', 0); setBadge('#favBadge', 0);
   showAuth();
+  loadAnnouncements();
   toast('已退出登录');
 }
 
@@ -770,6 +819,7 @@ $('#regForm').addEventListener('submit', async (e) => {
 });
 
 (async function boot() {
+  loadAnnouncements();
   const token = localStorage.getItem('lf_token');
   const raw = localStorage.getItem('lf_user');
   if (token && raw) {
@@ -1334,6 +1384,7 @@ $('#mOk').addEventListener('click', async () => {
       document.body.classList.add('admin-on');
       if ($('#adminBtn')) $('#adminBtn').textContent = '退出管理';
       if ($('#authAdminBtn')) $('#authAdminBtn').textContent = '退出管理模式';
+      if ($('#announceBtn')) $('#announceBtn').classList.remove('hide');
       $('#reportsBtn').classList.remove('hide');
       $('#modal').classList.add('hide');
 
@@ -1379,6 +1430,40 @@ $('#mOk').addEventListener('click', async () => {
     }
   } catch (err) { toast(err.message || '验证失败'); }
   finally { b.disabled = false; b.textContent = '确认'; }
+});
+
+async function openAnnouncements() {
+  if (!adminAuth) return toast('请先进入管理模式');
+  $('#annModal').classList.remove('hide');
+  $('#annExternal').value = announcementData.external || '';
+  $('#annInternal').value = announcementData.internal || '';
+  try {
+    const r = await api('/announcements');
+    announcementData = { external: r.external || '', internal: r.internal || '' };
+    $('#annExternal').value = announcementData.external;
+    $('#annInternal').value = announcementData.internal;
+  } catch (e) {}
+}
+
+$('#announceBtn').addEventListener('click', openAnnouncements);
+$('#annCancel').addEventListener('click', () => $('#annModal').classList.add('hide'));
+$('#annModal').addEventListener('click', (e) => { if (e.target.id === 'annModal') $('#annModal').classList.add('hide'); });
+$('#annSave').addEventListener('click', async () => {
+  if (!adminAuth) return;
+  const btn = $('#annSave');
+  const external = $('#annExternal').value.trim();
+  const internal = $('#annInternal').value.trim();
+  btn.disabled = true; btn.textContent = '保存中…';
+  try {
+    await api('/announcements', {
+      method: 'POST',
+      body: JSON.stringify({ account: adminAuth.account, password: adminAuth.password, external, internal })
+    });
+    announcementData = { external, internal };
+    renderNotice();
+    toast('公告已保存');
+  } catch (e) { toast(e.message || '保存失败'); }
+  finally { btn.disabled = false; btn.textContent = '保存公告'; }
 });
 
 async function openReports() {
@@ -1490,6 +1575,7 @@ if (adminAuth) {
   document.body.classList.add('admin-on');
   if ($('#adminBtn')) $('#adminBtn').textContent = '退出管理';
   if ($('#authAdminBtn')) $('#authAdminBtn').textContent = '退出管理模式';
+  if ($('#announceBtn')) $('#announceBtn').classList.remove('hide');
   $('#reportsBtn').classList.remove('hide');
 }
 renderCategorySelect('');
